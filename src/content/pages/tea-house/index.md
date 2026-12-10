@@ -6,9 +6,8 @@ cover: ./images-1b7fb57e4ee54fc799faa0df81f394be.jpeg
 original_permalink: /tea-house
 ---
 
-## 敬告访客 Notice
+## 公告 Notice
 >莫谈国事。
-Walls have ears -- beware of eavesdroppers and censorship!
 
 请严格遵守中华人民共和国政府颁布的《互联网信息服务管理办法》第十五条「九不准」规定以及「七条底线」等相关法律法规。对于含有以下内容的信息，我们将采取最严格的管理措施，予以杜绝：
 
@@ -36,7 +35,3 @@ Article 15 of a September 20, 2000 document from the Chinese State Council, list
 - Spreading obscenity, pornography, gambling, violence, murder, terror, or abetting the commission of a crime;
 - Insulting or defaming third parties, infringing on the legal rights and interests of third parties;
 - Containing any other content prohibited by law or administrative rules.
-
->富强民主文明和谐自由平等，公正法治爱国敬业诚信友善。
->Penurious, autocratic, uncouth, dissonant, interdicted, lopsided, malfeasant, anarchistic, treacherous, lackadaisical, duplicitous, and truculent
-

@@ -8,35 +8,35 @@ tags:
 - Development
 - Astro
 - Git
-ai_assisted: true
+ai_assisted: false
 ---
 
 ## 中文
 
-### 起因
+### 综述
 
-这个博客的 `main` 分支是受保护的，连我自己也不能直接推送。安全上这是对的，代价是每发一篇文章都要走一遍：新建分支、写 frontmatter、提交、推送、开 PR、等检查、合并。写三百字，操作十几步。
+这个博客repo的 `main` 受保护，为了满足安全强迫症，代价是每发一篇文章都要走一遍：new branch、写 frontmatter、commit、push、开 PR、坐等CI、merge。写三百字，操作十几步。
 
-一开始想过上 CMS，比如 Decap。看了一圈还是放弃了：仓库是公开的，Decap 的草稿流程会把每篇草稿存成一个分支，等于草稿公开；它的富文本编辑器保存时会重写 Markdown，而旧文章里有不少内联 SVG 和 HTML 注释；另外还得单独搭登录。为了少敲几条命令引入这些，不太划算。
+一开始想过上 CMS，但是太辛苦。
 
-最后在仓库里写了一个四百来行的 Node 脚本，没有新增依赖。
+所以让AI帮我写了个脚本：
 
-### 四个命令
+### Usage
 
 ```sh
-npm run blog -- new "标题" my-slug   # 新建文章
+npm run blog -- new "标题" my-slug   # New articel
 npm run blog -- edit 关键词           # 按标题或 slug 找到文章并打开
-npm run blog -- publish              # 发布
+npm run blog -- publish              # publish
 npm run blog -- sync                 # PR 合并后同步本地
 ```
 
-`new` 要求一个明确的英文 slug，不会从中文标题自动生成，也不能和已有文章重复。日期默认是今天，按本地时区算，所以在 UTC 以东的地方早上写的文章不会被记成前一天。
+`new` 要求一个明确的英文 slug，不会从中文标题自动生成，也不能和已有重复。
 
 `edit` 支持中文搜索。打开旧文章时不改动文件，`original_permalink`、日期、HTML 都原样保留。改标题不会改 URL，因为 URL 来自 frontmatter 里的 `slug`。
 
 草稿就是工作目录里没提交的文件夹。可以同时写好几篇，用 `npm run dev` 一起预览，不用切分支。
 
-### publish 做了什么
+### publish 做了啥
 
 `publish` 不在当前目录里提交。它从最新的 `main` 建一个临时 worktree，只把选中的那篇文章的文件夹复制进去，生成一个提交，列出改了哪些文件，确认后推到 `post/<slug>` 分支，开 PR，再打开 auto-merge。PR 要等三个必需检查（密钥扫描、依赖审计、站点构建）都通过才会合并。
 
@@ -63,13 +63,13 @@ PR 合并后，本地那篇文章还是一个未跟踪的文件夹，而 `main` 
 
 ### Why
 
-The `main` branch of this blog is protected; not even I can push to it directly. That's the right call for security, but it means every post goes through the same routine: create a branch, write the frontmatter, commit, push, open a PR, wait for checks, merge. Three hundred words, a dozen steps.
+The `main` branch of this blog is protected. That's the right call for security, but it means every post goes through the same routine: create a branch, write the frontmatter, commit, push, open a PR, wait for checks, merge. Three hundred words, shit process.
 
-I looked at adding a CMS, Decap in particular, and decided against it. The repository is public, and Decap's editorial workflow stores each draft as a branch, so drafts would be public too. Its rich-text editor re-serializes Markdown on save, and the older posts are full of inline SVG and HTML comments. It also needs its own login setup. That's a lot to take on to avoid typing a few commands.
+I looked at adding a CMS, too troublesome.
 
-What I ended up with is a Node script of a bit over four hundred lines in the repository, with no new dependencies.
+What I ended up with is a Node script from AI assistance.
 
-### The four commands
+### Usage
 
 ```sh
 npm run blog -- new "Title" my-slug   # start a post
