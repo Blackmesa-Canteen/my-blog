@@ -63,13 +63,13 @@ PR 合并后，本地那篇文章还是一个未跟踪的文件夹，而 `main` 
 
 ### Why
 
-The `main` branch of this blog is protected; not even I can push to it directly. That's the right call for security, but it means every post goes through the same routine: create a branch, write the frontmatter, commit, push, open a PR, wait for checks, merge. Three hundred words, a dozen steps.
+The `main` branch of this blog is protected. That's the right call for security, but it means every post goes through the same routine: create a branch, write the frontmatter, commit, push, open a PR, wait for checks, merge. Three hundred words, shit process.
 
-I looked at adding a CMS, Decap in particular, and decided against it. The repository is public, and Decap's editorial workflow stores each draft as a branch, so drafts would be public too. Its rich-text editor re-serializes Markdown on save, and the older posts are full of inline SVG and HTML comments. It also needs its own login setup. That's a lot to take on to avoid typing a few commands.
+I looked at adding a CMS, too troublesome.
 
-What I ended up with is a Node script of a bit over four hundred lines in the repository, with no new dependencies.
+What I ended up with is a Node script from AI assistance.
 
-### The four commands
+### Usage
 
 ```sh
 npm run blog -- new "Title" my-slug   # start a post
