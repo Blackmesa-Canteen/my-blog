@@ -29,6 +29,10 @@ The flag picks the provenance wording (in `PROVENANCE` in `src/lib/site.ts`): an
 
 Reflective/personal (non-technical) posts typically use `categories: [Random]`, `tags: [Random]`.
 
+### Writing studio
+
+`npm run blog -- studio` is the author's main way to write: a local rich-text editor (Milkdown Crepe) on `127.0.0.1`, code in `scripts/studio/`. It must stay local-only: never add a public admin route, a login, or a GitHub token to the deployed site. Publishing goes through the same `preparePublish`/`finishPublish` in `scripts/blog.mjs` as the CLI (PR, required checks, protected `main`). Posts whose Markdown doesn't survive the editor's round trip open in source mode, so the editor never reformats legacy posts. Tests: `npm run test:blog`.
+
 ### Voice
 
 The authentic voice on this blog (see `migrating-off-halo-to-astro-and-cloudflare` for a clean example) is first-person, concrete, dry and understated, and honest about tradeoffs. Avoid:
