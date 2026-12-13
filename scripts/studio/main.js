@@ -46,7 +46,8 @@ function showError(error) {
 }
 
 function openDialog(...content) {
-  dialog.replaceChildren(...content);
+  // Optional sections are passed as null; replaceChildren would print them as "null".
+  dialog.replaceChildren(...content.filter((part) => part !== null && part !== undefined && part !== false));
   if (!dialog.open) dialog.showModal();
 }
 function closeDialog() {
@@ -67,7 +68,7 @@ async function renderList() {
       h('span', { class: `status ${p.status}` }, STATUS[p.status]),
       h('span', { class: 'title' }, p.title),
       h('span', { class: 'meta' }, p.date, p.ai ? ' · AI 辅助' : '')),
-    ), shown.length ? null : h('p', { class: 'muted' }, '没有匹配的文章。'));
+    ), ...(shown.length ? [] : [h('p', { class: 'muted' }, '没有匹配的文章。')]));
   };
 
   const title = h('input', { placeholder: '标题', required: true });
