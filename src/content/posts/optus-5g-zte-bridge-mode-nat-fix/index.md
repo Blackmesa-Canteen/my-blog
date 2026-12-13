@@ -23,12 +23,9 @@ and what its WAN page showed explained a fair bit about why.
 
 ## My setup
 
-I enabled bridge mode through **Settings → Modem Settings → Maintenance →
-Bridge Mode**, then connected **LAN 1 on the ZTE modem** to the **WAN port on my
-own router**. The router's WAN connection was set to **DHCP**.
-
-I expected that to be enough: the modem provides the 5G connection, my router
-runs the home network.
+Bridge mode on, **LAN 1 on the ZTE modem** to the **WAN port on my own
+router**, router WAN set to **DHCP**. I expected that to be enough: the modem
+provides the 5G connection, my router runs the home network.
 
 ## What went wrong
 
@@ -174,10 +171,7 @@ IPv6，WAN 页面显示的内容正好解释了其中的原因。
 
 ### 我的环境
 
-桥接模式的位置在 **Settings → Modem Settings → Maintenance → Bridge Mode**。开启之后，把 **ZTE 猫的
-LAN 1** 接到**自己路由器的 WAN 口**，路由器 WAN 设为 **DHCP**。
-
-我原本以为这样就够了：猫负责 5G 上网，路由器负责家里的网络。
+开启桥接模式，把 **ZTE 猫的 LAN 1** 接到**自己路由器的 WAN 口**，路由器 WAN 设为 **DHCP**。我原本以为这样就够了：猫负责 5G 上网，路由器负责家里的网络。
 
 ### 出了什么问题
 
