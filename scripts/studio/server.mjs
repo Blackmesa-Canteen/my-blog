@@ -123,6 +123,8 @@ export async function startStudio(repoRoot, { open = true, port: preferred = 440
     cacheDir: join(repoRoot, 'node_modules/.vite-studio'),
     logLevel: 'warn',
     appType: 'spa',
+    // Crepe uses Vue internally; defining its build flags silences a console warning.
+    define: { __VUE_OPTIONS_API__: 'true', __VUE_PROD_DEVTOOLS__: 'false', __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false' },
     server: {
       middlewareMode: true,
       hmr: false,
