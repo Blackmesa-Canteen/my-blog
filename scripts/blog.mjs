@@ -10,16 +10,19 @@ import { parseFrontmatter } from 'astro/markdown';
 
 const execFileAsync = promisify(execFile);
 const root = fileURLToPath(new URL('../', import.meta.url));
-const POSTS = 'src/content/posts';
+export const POSTS = 'src/content/posts';
 const help = `Usage:
   npm run blog -- new ["Title" slug] [--no-open]
   npm run blog -- edit [title-or-slug] [--no-open]
   npm run blog -- publish [title-or-slug] [--yes] [--no-auto-merge]
   npm run blog -- sync
+  npm run blog -- studio [--no-open]
 
 new and edit only touch files. publish submits one post as a pull request
 from a temporary copy of the latest main; sync brings merged posts back into
 this checkout without losing unfinished drafts or later edits.
+studio opens a local editor in the browser (only reachable from this computer)
+that does the same things as the commands above.
 Missing arguments are prompted for in a terminal.
 Set BLOG_EDITOR to an editor executable (default: code), without arguments.
 Use --no-open to print the file path without launching an editor.`;
@@ -46,7 +49,7 @@ async function run(command, args, cwd) {
   }
 }
 
-const git = (cwd, ...args) => run('git', args, cwd);
+export const git = (cwd, ...args) => run('git', args, cwd);
 const gitPaths = async (cwd, ...args) => (await git(cwd, ...args)).split('\0').filter(Boolean);
 async function gitSucceeds(cwd, ...args) {
   try {
@@ -57,13 +60,13 @@ async function gitSucceeds(cwd, ...args) {
   }
 }
 
-function localDate(date = new Date()) {
+export function localDate(date = new Date()) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
     String(date.getDate()).padStart(2, '0')].join('-');
 }
 
 /** @returns {Promise<Array<{ file: string, folder: string, slug: string, title: string }>>} */
-async function listPosts(repoRoot) {
+export async function listPosts(repoRoot) {
   const posts = join(repoRoot, POSTS);
   const entries = await readdir(posts, { withFileTypes: true });
   const result = [];
@@ -150,7 +153,7 @@ async function openPost(file, noOpen) {
 }
 
 /** Local changes relative to HEAD: tracked edits (staged or not) and untracked files, as repo-relative paths. */
-async function localChanges(repoRoot, ...pathspec) {
+export async function localChanges(repoRoot, ...pathspec) {
   const modified = await gitPaths(repoRoot, 'diff', '--name-only', '--no-renames', '-z', 'HEAD', '--', ...pathspec);
   const untracked = await gitPaths(repoRoot, 'ls-files', '--others', '--exclude-standard', '-z', '--', ...pathspec);
   return [...modified, ...untracked];
@@ -307,10 +310,62 @@ export async function syncCheckout(repoRoot, { fastForward = (cwd) => git(cwd, '
   return { updated: true, differing };
 }
 
-async function publish(query, values) {
-  if (!(await run('gh', ['auth', 'status'], root).then(() => true, () => false))) {
+/**
+ * Runs every check and builds the commit for one post, without pushing.
+ * useToday(date, today) decides whether a new post dated before today gets
+ * today's date; return true to change it. Returns a plan for
+ * finishPublish/cancelPublish, with plan.snapshot null when there is nothing
+ * to publish.
+ */
+export async function preparePublish(repoRoot, post, { useToday = async () => false } = {}) {
+  if (!(await run('gh', ['auth', 'status'], repoRoot).then(() => true, () => false))) {
     throw new Error('Sign in to GitHub first with "gh auth login".');
   }
+  await checkPublishable(repoRoot, post.folder, post.slug);
+  const isNew = !(await treeId(repoRoot, 'HEAD', `${POSTS}/${post.folder}`));
+
+  const source = await readFile(post.file, 'utf8');
+  const date = frontmatterDate(source);
+  const today = localDate();
+  if (isNew && date && date !== today && await useToday(date, today)) {
+    await writeFile(post.file, withDate(source, today));
+  }
+
+  let branch = `post/${post.slug}`;
+  if (!(await gitSucceeds(repoRoot, 'check-ref-format', `refs/heads/${branch}`))) branch = `post/${Date.now().toString(36)}`;
+  let prs = JSON.parse(await run('gh', ['pr', 'list', '--head', branch, '--state', 'all', '--json', 'url,state'], repoRoot));
+  if (prs.length && !prs.some((pr) => pr.state === 'OPEN')) {
+    // The branch belongs to an earlier, finished pull request; start a fresh one.
+    branch = `${branch}-${Date.now().toString(36)}`;
+    prs = [];
+  }
+  const openPr = prs.find((pr) => pr.state === 'OPEN');
+  // An open PR, or a branch left by an interrupted publish, is updated with a new commit.
+  const update = Boolean(openPr) || Boolean(await git(repoRoot, 'ls-remote', '--heads', 'origin', `refs/heads/${branch}`));
+
+  const message = `${isNew ? 'Add post' : 'Update post'}: ${post.title}`;
+  const snapshot = await prepareSnapshot(repoRoot, post.folder, { branch, update, message });
+  return { post, branch, openPr, update, message, snapshot };
+}
+
+/** Pushes a prepared plan, opens (or reuses) the PR and optionally turns on auto-merge. Returns the PR URL. */
+export async function finishPublish(repoRoot, plan, { autoMerge = true, body = 'Published with `npm run blog -- publish`.' } = {}) {
+  try {
+    await pushSnapshot(plan.snapshot.work, plan.branch);
+  } finally {
+    await removeWorktree(repoRoot, plan.snapshot.work);
+  }
+  const url = plan.openPr?.url ?? (await run('gh', ['pr', 'create', '--base', 'main', '--head', plan.branch,
+    '--title', plan.message, '--body', body], repoRoot)).split('\n').pop();
+  if (autoMerge) await run('gh', ['pr', 'merge', url, '--auto', '--squash'], repoRoot);
+  return url;
+}
+
+export async function cancelPublish(repoRoot, plan) {
+  if (plan.snapshot) await removeWorktree(repoRoot, plan.snapshot.work);
+}
+
+async function publish(query, values) {
   let candidates;
   if (query) {
     candidates = await findPosts(root, query);
@@ -321,58 +376,29 @@ async function publish(query, values) {
     if (!candidates.length) throw new Error('No new or changed posts found. Name one: npm run blog -- publish <title-or-slug>');
   }
   const post = await choose(candidates);
-  await checkPublishable(root, post.folder, post.slug);
-  const isNew = !(await treeId(root, 'HEAD', `${POSTS}/${post.folder}`));
-
-  const source = await readFile(post.file, 'utf8');
-  const date = frontmatterDate(source);
-  const today = localDate();
-  if (isNew && date && date !== today) {
-    if (process.stdin.isTTY && /^y/i.test(await ask(`The post is dated ${date}. Change it to today (${today})? [y/N] `))) {
-      await writeFile(post.file, withDate(source, today));
-    } else {
+  const plan = await preparePublish(root, post, {
+    useToday: async (date, today) => {
+      if (process.stdin.isTTY && /^y/i.test(await ask(`The post is dated ${date}. Change it to today (${today})? [y/N] `))) return true;
       console.log(`Keeping the date ${date}.`);
-    }
-  }
-
-  let branch = `post/${post.slug}`;
-  if (!(await gitSucceeds(root, 'check-ref-format', `refs/heads/${branch}`))) branch = `post/${Date.now().toString(36)}`;
-  let prs = JSON.parse(await run('gh', ['pr', 'list', '--head', branch, '--state', 'all', '--json', 'url,state'], root));
-  if (prs.length && !prs.some((pr) => pr.state === 'OPEN')) {
-    // The branch belongs to an earlier, finished pull request; start a fresh one.
-    branch = `${branch}-${Date.now().toString(36)}`;
-    prs = [];
-  }
-  const openPr = prs.find((pr) => pr.state === 'OPEN');
-  // An open PR, or a branch left by an interrupted publish, is updated with a new commit.
-  const update = Boolean(openPr) || Boolean(await git(root, 'ls-remote', '--heads', 'origin', `refs/heads/${branch}`));
-
-  const message = `${isNew ? 'Add post' : 'Update post'}: ${post.title}`;
-  const snapshot = await prepareSnapshot(root, post.folder, { branch, update, message });
-  if (!snapshot) {
-    console.log(`Nothing to publish: ${post.folder} already matches ${update ? branch : 'main'} on GitHub.`);
+      return false;
+    },
+  });
+  if (!plan.snapshot) {
+    console.log(`Nothing to publish: ${post.folder} already matches ${plan.update ? plan.branch : 'main'} on GitHub.`);
     return;
   }
-  try {
-    console.log(`\n${message}\nBranch: ${branch}${openPr ? ` (updates ${openPr.url})` : ''}\n${snapshot.files}\n`);
-    console.log('Everything in this commit becomes public on GitHub once pushed.');
-    if (!values.yes && !/^y/i.test(await ask('Publish? [y/N] '))) {
-      console.log('Nothing was pushed.');
-      return;
-    }
-    await pushSnapshot(snapshot.work, branch);
-  } finally {
-    await removeWorktree(root, snapshot.work);
+  console.log(`\n${plan.message}\nBranch: ${plan.branch}${plan.openPr ? ` (updates ${plan.openPr.url})` : ''}\n${plan.snapshot.files}\n`);
+  console.log('Everything in this commit becomes public on GitHub once pushed.');
+  if (!values.yes && !/^y/i.test(await ask('Publish? [y/N] ').catch(async (error) => {
+    await cancelPublish(root, plan);
+    throw error;
+  }))) {
+    await cancelPublish(root, plan);
+    console.log('Nothing was pushed.');
+    return;
   }
-
-  const url = openPr?.url ?? (await run('gh', ['pr', 'create', '--base', 'main', '--head', branch,
-    '--title', message, '--body', 'Published with `npm run blog -- publish`.'], root)).split('\n').pop();
-  if (values['no-auto-merge']) {
-    console.log(`Pull request: ${url}`);
-  } else {
-    await run('gh', ['pr', 'merge', url, '--auto', '--squash'], root);
-    console.log(`Pull request: ${url}\nAuto-merge is on; it merges once the required checks pass.`);
-  }
+  const url = await finishPublish(root, plan, { autoMerge: !values['no-auto-merge'] });
+  console.log(`Pull request: ${url}${values['no-auto-merge'] ? '' : '\nAuto-merge is on; it merges once the required checks pass.'}`);
   console.log(`Watch the checks: gh pr checks ${url} --watch\nAfter it merges, run: npm run blog -- sync`);
 }
 
@@ -418,16 +444,19 @@ async function main(args) {
     await publish(arguments_[0], values);
   } else if (command === 'sync' && arguments_.length === 0) {
     await sync();
+  } else if (command === 'studio' && arguments_.length === 0) {
+    const { startStudio } = await import('./studio/server.mjs');
+    await startStudio(root, { open: !values['no-open'] });
   } else {
     throw new Error(help);
   }
 }
 
+// Not a top-level await: studio/server.mjs imports this module back, and
+// awaiting here would leave that import waiting forever.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  try {
-    await main(process.argv.slice(2));
-  } catch (error) {
+  main(process.argv.slice(2)).catch((error) => {
     console.error(error.message);
     process.exitCode = 1;
-  }
+  });
 }
