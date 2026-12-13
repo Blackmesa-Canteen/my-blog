@@ -2,6 +2,7 @@ import { Crepe } from '@milkdown/crepe';
 import { remarkStringifyOptionsCtx } from '@milkdown/kit/core';
 import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/frame.css';
+import { categoryPicker, tagPicker } from './picker.js';
 import './style.css';
 
 const app = document.getElementById('app');
@@ -39,7 +40,6 @@ const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const splitList = (text) => text.split(/[,，、]/).map((s) => s.trim()).filter(Boolean);
 
 function showError(error) {
   openDialog(h('h2', {}, '出错了'), h('p', { class: 'error' }, error.message), h('div', { class: 'actions' }, h('button', { onclick: closeDialog }, '关闭')));
@@ -146,8 +146,12 @@ const cleanMarkdown = (markdown) => markdown.replace(/!\[(?:([^\]]*?)\|)?1\.00\]
 
 async function renderEditor(folder) {
   let post;
+  let terms;
   try {
-    post = await api('GET', `/posts/${encodeURIComponent(folder)}`);
+    [post, terms] = await Promise.all([
+      api('GET', `/posts/${encodeURIComponent(folder)}`),
+      api('GET', '/taxonomy').catch(() => ({ categories: [], tags: [] })),
+    ]);
   } catch (error) {
     showError(error);
     location.hash = '#/';
@@ -163,15 +167,16 @@ async function renderEditor(folder) {
   const inputs = {
     title: h('input', { class: 'title-input', value: post.title, placeholder: '标题' }),
     date: h('input', { type: 'date', value: post.date }),
-    categories: h('input', { value: post.categories.join(', '), placeholder: '如 Random, Development' }),
-    tags: h('input', { value: post.tags.join(', '), placeholder: '用逗号分隔' }),
     ai_assisted: h('input', { type: 'checkbox', checked: post.ai_assisted }),
   };
+  // scheduleSave is defined below; the pickers only call it after user input.
+  const categories = categoryPicker({ options: terms.categories, value: post.categories, onChange: () => scheduleSave() });
+  const tags = tagPicker({ options: terms.tags, value: post.tags, onChange: () => scheduleSave() });
   const formFields = () => ({
     title: inputs.title.value,
     date: inputs.date.value,
-    categories: splitList(inputs.categories.value),
-    tags: splitList(inputs.tags.value),
+    categories: categories.value,
+    tags: tags.value,
     ai_assisted: inputs.ai_assisted.checked,
   });
   const changedFields = () => {
@@ -441,12 +446,13 @@ async function renderEditor(folder) {
     h('header', {}, h('a', { href: '#/', class: 'back' }, '← 文章列表'), statusEl, h('div', { class: 'spacer' }), deleteButton, previewButton, publishButton),
     h('main', { class: 'editor' },
       inputs.title,
-      h('div', { class: 'fields' },
-        h('label', {}, '日期', inputs.date),
-        h('label', {}, '分类', inputs.categories),
-        h('label', {}, '标签', inputs.tags),
-        h('label', { class: 'check' }, inputs.ai_assisted, ' AI 辅助写作'),
-        h('span', { class: 'muted slug' }, `/posts/${post.slug}/`)),
+      h('section', { class: 'meta' },
+        h('div', { class: 'meta-row' }, h('span', { class: 'meta-label' }, '分类'), categories.element),
+        h('div', { class: 'meta-row' }, h('span', { class: 'meta-label' }, '标签'), tags.element),
+        h('div', { class: 'meta-row meta-small' },
+          h('label', { class: 'inline' }, '日期', inputs.date),
+          h('label', { class: 'check' }, inputs.ai_assisted, ' AI 辅助写作'),
+          h('span', { class: 'muted slug' }, `/posts/${post.slug}/`))),
       notice,
       editorHost));
 

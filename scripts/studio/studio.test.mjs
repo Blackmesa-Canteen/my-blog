@@ -8,7 +8,7 @@ import test from 'node:test';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
 import { createPost } from '../blog.mjs';
-import { readPost, saveImage, savePost, setFields, unusedImages, validateFields } from './content.mjs';
+import { readPost, saveImage, savePost, setFields, taxonomy, unusedImages, validateFields } from './content.mjs';
 import { startStudio } from './server.mjs';
 
 const exec = promisify(execFile);
@@ -112,6 +112,20 @@ test('uploaded photos lose EXIF, are rotated and capped at 2000px, and get uniqu
   const unused = await unusedImages(root, 'photos');
   assert.equal(unused.length, 2);
   assert.ok(unused.includes('img-2041-2.jpg') && !unused.includes('img-2041.jpg'));
+});
+
+test('taxonomy lists every category and tag, most used first', async (t) => {
+  const root = await repo(t);
+  const post = (slug, categories, tags) => mkdir(join(root, POSTS, slug))
+    .then(() => writeFile(join(root, POSTS, slug, 'index.md'), `---\ntitle: ${slug}\nslug: ${slug}\ndate: 2026-01-01\ncategories: [${categories}]\ntags: [${tags}]\n---\n`));
+  await post('a', 'Notes', 'Java, AWS');
+  await post('b', 'Notes, Random', 'AWS');
+  await mkdir(join(root, POSTS, 'broken'));
+  await writeFile(join(root, POSTS, 'broken', 'index.md'), '---\ntitle: [unclosed\n---\n');
+  assert.deepEqual(await taxonomy(root), {
+    categories: [{ name: 'Notes', count: 2 }, { name: 'Random', count: 1 }],
+    tags: [{ name: 'AWS', count: 2 }, { name: 'Java', count: 1 }],
+  });
 });
 
 function call(port, path, { method = 'GET', headers = {}, body } = {}) {

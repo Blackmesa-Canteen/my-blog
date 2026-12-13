@@ -226,3 +226,25 @@ export async function unusedImages(repoRoot, folder) {
     .map((entry) => entry.name)
     .filter((name) => !source.includes(name) && !source.includes(encodeURI(name)));
 }
+
+/** Every category and tag used by any post, most used first, so the editor can offer them. */
+export async function taxonomy(repoRoot) {
+  const counts = { categories: new Map(), tags: new Map() };
+  for (const post of await listPosts(repoRoot)) {
+    let frontmatter;
+    try {
+      ({ frontmatter } = parseFrontmatter(await readFile(post.file, 'utf8')));
+    } catch {
+      continue;
+    }
+    for (const key of ['categories', 'tags']) {
+      for (const name of Array.isArray(frontmatter[key]) ? frontmatter[key] : []) {
+        const value = String(name).trim();
+        if (value) counts[key].set(value, (counts[key].get(value) ?? 0) + 1);
+      }
+    }
+  }
+  const sorted = (map) => [...map].map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return { categories: sorted(counts.categories), tags: sorted(counts.tags) };
+}

@@ -9,7 +9,7 @@ import {
   cancelPublish, createPost, finishPublish, preparePublish, syncCheckout,
 } from '../blog.mjs';
 import {
-  IMAGE_EXTENSIONS, findPost, postSummaries, readPost, saveImage, savePost, unusedImages,
+  IMAGE_EXTENSIONS, findPost, postSummaries, readPost, saveImage, savePost, taxonomy, unusedImages,
 } from './content.mjs';
 
 const STUDIO_DIR = fileURLToPath(new URL('.', import.meta.url));
@@ -165,6 +165,7 @@ export async function startStudio(repoRoot, { open = true, port: preferred = 440
     let match;
 
     if (path === '/posts' && method === 'GET') return sendJson(res, 200, await postSummaries(repoRoot));
+    if (path === '/taxonomy' && method === 'GET') return sendJson(res, 200, await taxonomy(repoRoot));
     if (path === '/posts' && method === 'POST') {
       const { title, slug } = await readJson(req);
       await createPost(repoRoot, String(title ?? ''), String(slug ?? ''));
