@@ -1,0 +1,35 @@
+name: Prune merged branches
+
+# "Automatically delete head branches" is on, but it sometimes skips a
+# branch (seen with Dependabot PRs merged by auto-merge). A pull_request
+# "closed" trigger wouldn't help: merges made with GITHUB_TOKEN don't start
+# workflows. So sweep on a schedule instead.
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      # Delete a branch only if its tip is exactly the head of a merged PR
+      # and no open PR uses it, so nothing unmerged is ever lost.
+      - run: |
+          gh api "repos/$REPO/branches" --paginate \
+            -q '.[] | select(.protected | not) | "\(.name) \(.commit.sha)"' |
+          while read -r name sha; do
+            merged=$(gh pr list -R "$REPO" --state merged --head "$name" \
+              --json headRefOid -q "map(select(.headRefOid == \"$sha\")) | length")
+            open=$(gh pr list -R "$REPO" --state open --head "$name" --json number -q 'length')
+            if [ "$merged" -gt 0 ] && [ "$open" -eq 0 ]; then
+              gh api -X DELETE "repos/$REPO/git/refs/heads/$name" && echo "Deleted $name"
+            fi
+          done
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
