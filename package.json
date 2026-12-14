@@ -26,7 +26,7 @@
     "workerd@1.20260911.1": true
   },
   "devDependencies": {
-    "@milkdown/crepe": "7.23.1",
+    "@milkdown/crepe": "7.25.0",
     "pagefind": "^1.6.0",
     "sharp": "0.35.6",
     "vite": "8.4.1",
